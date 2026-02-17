@@ -1,11 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 
-// ⚠️ 여기의 "moneycycle"을 pubspec.yaml의 name으로 맞추세요.
-import 'package:moneycycle/core/time/date_only.dart';
-import 'package:moneycycle/domain/schedule/business_day_adjuster.dart';
-import 'package:moneycycle/domain/schedule/holiday_provider.dart';
-import 'package:moneycycle/domain/schedule/occurrence_generator.dart';
-import 'package:moneycycle/domain/schedule/recurrence_rule.dart';
+import '../../../lib/core/time/date_only.dart';
+import '../../../lib/domain/schedule/business_day_adjuster.dart';
+import '../../../lib/domain/schedule/holiday_provider.dart';
+import '../../../lib/domain/schedule/occurrence_generator.dart';
+import '../../../lib/domain/schedule/recurrence_rule.dart';
 
 void main() {
   group('Date utilities', () {
