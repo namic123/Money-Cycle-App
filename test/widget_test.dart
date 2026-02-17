@@ -1,30 +1,32 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter/material.dart';
+/// widget_test.dart
+/// ------------------------------------------------------------
+/// 앱이 "최소한 부팅되는지" 확인하는 스모크(Smoke) 테스트입니다.
+///
+/// 왜 필요한가?
+/// - 도메인 테스트만 있다고 해도, 라우팅/위젯 트리 쪽이 깨지면 앱이 실행되지 않습니다.
+/// - 이 테스트는 "앱 루트가 정상 빌드되고 초기 화면이 뜨는지"를 빠르게 검증합니다.
+///
+/// 주의:
+/// - main.dart에서는 ProviderScope로 감싸지만,
+///   테스트에서도 동일하게 감싸는 습관을 들이면(특히 추후 Provider가 추가될 때) 안정적입니다.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:moneycycle/main.dart';
+import '../lib/app/moneycycle_app.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('MoneyCycleApp boots and shows Dashboard', (tester) async {
+    // 1) 앱 루트를 테스트 환경에서 렌더링
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MoneyCycleApp(),
+      ),
+    );
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // 2) 라우팅/프레임 렌더링이 끝날 때까지 대기
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
-
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // 3) 초기 화면(Dashboard)의 AppBar 타이틀이 보이는지 확인
+    expect(find.text('Dashboard'), findsOneWidget);
   });
 }
