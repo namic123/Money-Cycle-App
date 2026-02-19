@@ -21,6 +21,14 @@ DateTime dateOnly(DateTime dt) => DateTime(dt.year, dt.month, dt.day);
 /// - Set/Map 키로 쓰기 쉽고, 날짜 비교에도 유용합니다.
 int dateKey(DateTime dt) => dt.year * 10000 + dt.month * 100 + dt.day;
 
+/// yyyyMMdd 정수 키를 다시 DateTime(로컬 자정)으로 변환합니다.
+DateTime dateFromKey(int key) {
+  final year = key ~/ 10000;
+  final month = (key % 10000) ~/ 100;
+  final day = key % 100;
+  return DateTime(year, month, day);
+}
+
 /// 날짜(연/월/일) 동등 비교
 bool isSameDate(DateTime a, DateTime b) => dateKey(a) == dateKey(b);
 

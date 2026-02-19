@@ -11,14 +11,22 @@
 ///   테스트에서도 동일하게 감싸는 습관을 들이면(특히 추후 Provider가 추가될 때) 안정적입니다.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:drift/native.dart';
 
 import '../lib/app/moneycycle_app.dart';
+import '../lib/core/providers/database_provider.dart';
+import '../lib/data/local/db/app_database.dart';
 
 void main() {
   testWidgets('MoneyCycleApp boots and shows Dashboard', (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+
     // 1) 앱 루트를 테스트 환경에서 렌더링
     await tester.pumpWidget(
-      const ProviderScope(
+      ProviderScope(
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+        ],
         child: MoneyCycleApp(),
       ),
     );
@@ -28,5 +36,7 @@ void main() {
 
     // 3) 초기 화면(Dashboard)의 AppBar 타이틀이 보이는지 확인
     expect(find.text('Dashboard'), findsOneWidget);
+
+    await db.close();
   });
 }
