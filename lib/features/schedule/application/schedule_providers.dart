@@ -5,6 +5,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/notifications/local_notification_service.dart';
 import '../../../core/providers/database_provider.dart';
 import '../../../core/time/date_only.dart';
 import '../../../data/local/db/app_database.dart';
@@ -15,10 +16,27 @@ final scheduleRepositoryProvider = Provider<ScheduleRepository>((ref) {
   return ScheduleRepository(db);
 });
 
+final localNotificationServiceProvider = Provider<LocalNotificationService>((ref) {
+  return LocalNotificationService(localNotificationPluginProvider);
+});
+
 /// 앱 시작 후 한 번 호출해 occurrence 범위를 동기화합니다.
 final scheduleBootstrapProvider = FutureProvider<void>((ref) async {
   final repo = ref.read(scheduleRepositoryProvider);
+  final notifications = ref.read(localNotificationServiceProvider);
   await repo.syncAllActiveItems();
+  final settings = await ref.read(appSettingsProvider.future);
+  final today = dateOnly(DateTime.now());
+  final open = await repo.loadOpenOccurrencesForNotification(
+    start: today,
+    endInclusive: today.add(Duration(days: settings.horizonDays - 1)),
+  );
+  await notifications.requestPermissions();
+  await notifications.syncScheduledNotifications(
+    openOccurrences: open,
+    now: DateTime.now(),
+    horizonDays: settings.horizonDays,
+  );
 });
 
 final activeItemsProvider = StreamProvider<List<RecurringItem>>((ref) {

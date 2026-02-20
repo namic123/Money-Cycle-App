@@ -25,6 +25,7 @@ import '../../../domain/schedule/business_day_adjuster.dart';
 import '../../../domain/schedule/holiday_provider.dart';
 import '../../../domain/schedule/occurrence_generator.dart' as domain;
 import '../../../domain/schedule/recurrence_rule.dart';
+import '../domain/item_schedule_options.dart';
 
 /// 화면에서 쓰기 쉬운 occurrence + item 조합 모델입니다.
 @immutable
@@ -45,6 +46,7 @@ class OccurrenceView {
 
   bool get isCompleted => completion != null;
   bool get isSkipped => completion?.note == 'skipped';
+  ItemScheduleOptions get options => parseMemoWithOptions(item.memo).options;
 }
 
 /// 항목 등록/편집 폼에서 전달하는 입력 모델입니다.
@@ -61,6 +63,8 @@ class ItemDraft {
     required this.dayOfMonth,
     required this.monthOfYear,
     required this.anchorDate,
+    required this.weekendPolicy,
+    required this.notifyOffsets,
     required this.notifyTimeMinutes,
     required this.isActive,
   });
@@ -75,6 +79,8 @@ class ItemDraft {
   final int? dayOfMonth;
   final int? monthOfYear;
   final DateTime anchorDate;
+  final BusinessDayAdjustment weekendPolicy;
+  final List<int> notifyOffsets;
   final int notifyTimeMinutes;
   final bool isActive;
 }
@@ -180,9 +186,16 @@ class ScheduleRepository {
     int? editItemId,
   }) async {
     final now = DateTime.now();
+    final composedMemo = composeMemoWithOptions(
+      userMemo: draft.memo ?? '',
+      options: ItemScheduleOptions(
+        weekendPolicy: draft.weekendPolicy,
+        notifyOffsets: draft.notifyOffsets,
+      ),
+    );
     final companion = RecurringItemsCompanion(
       name: Value(draft.name.trim()),
-      memo: Value(draft.memo?.trim().isEmpty ?? true ? null : draft.memo!.trim()),
+      memo: Value(composedMemo),
       template: Value(draft.template),
       direction: Value(draft.direction),
       amount: Value(draft.amount),
@@ -256,11 +269,12 @@ class ScheduleRepository {
     );
 
     final rule = _toRule(item);
+    final options = parseMemoWithOptions(item.memo).options;
     final generated = generator.generate(
       rule: rule,
       rangeStart: rangeStart,
       rangeEndInclusive: rangeEnd,
-      adjustmentPolicy: BusinessDayAdjustment.none,
+      adjustmentPolicy: options.weekendPolicy,
     );
 
     final rows = generated
@@ -523,6 +537,14 @@ class ScheduleRepository {
   Future<String> exportPrettyJsonString() async {
     final payload = await exportJson();
     return const JsonEncoder.withIndent('  ').convert(payload);
+  }
+
+  Future<List<OccurrenceView>> loadOpenOccurrencesForNotification({
+    required DateTime start,
+    required DateTime endInclusive,
+  }) async {
+    final rows = await _loadJoinedOccurrences(start: start, endInclusive: endInclusive);
+    return rows.where((e) => !e.isCompleted).toList(growable: false);
   }
 
   Future<List<OccurrenceView>> _loadJoinedOccurrences({

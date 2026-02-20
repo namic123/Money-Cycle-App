@@ -13,9 +13,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/date_only.dart';
 import '../../../data/local/db/app_database.dart';
+import '../../../domain/schedule/business_day_adjuster.dart';
 import '../../../domain/schedule/recurrence_rule.dart';
 import '../../schedule/application/schedule_providers.dart';
 import '../../schedule/application/schedule_repository.dart';
+import '../../schedule/domain/item_schedule_options.dart';
 
 enum ItemEditorMode {
   create,
@@ -45,8 +47,10 @@ class _ItemEditorPageState extends ConsumerState<ItemEditorPage> {
   ItemTemplateType _template = ItemTemplateType.utility;
   CashflowDirection _direction = CashflowDirection.expense;
   RecurrenceFrequency _frequency = RecurrenceFrequency.monthly;
+  BusinessDayAdjustment _adjustment = BusinessDayAdjustment.none;
   DateTime _anchorDate = dateOnly(DateTime.now());
   int _notifyTimeMinutes = 540;
+  List<int> _notifyOffsets = const [7, 1, 0];
   bool _isActive = true;
 
   int? _weekday;
@@ -89,7 +93,6 @@ class _ItemEditorPageState extends ConsumerState<ItemEditorPage> {
     if (row != null) {
       _editId = row.id;
       _nameController.text = row.name;
-      _memoController.text = row.memo ?? '';
       _amountController.text = row.amount?.toString() ?? '';
       _template = row.template;
       _direction = row.direction;
@@ -98,6 +101,10 @@ class _ItemEditorPageState extends ConsumerState<ItemEditorPage> {
       _dayOfMonth = row.dayOfMonth;
       _monthOfYear = row.monthOfYear;
       _anchorDate = dateFromKey(row.anchorDateKey);
+      final parsed = parseMemoWithOptions(row.memo);
+      _memoController.text = parsed.userMemo;
+      _adjustment = parsed.options.weekendPolicy;
+      _notifyOffsets = parsed.options.notifyOffsets;
       _notifyTimeMinutes = row.notifyTimeMinutes;
       _isActive = row.isActive;
     }
@@ -136,6 +143,8 @@ class _ItemEditorPageState extends ConsumerState<ItemEditorPage> {
       dayOfMonth: _needsDayOfMonth(_frequency) ? (_dayOfMonth ?? _anchorDate.day) : null,
       monthOfYear: _frequency == RecurrenceFrequency.yearly ? (_monthOfYear ?? _anchorDate.month) : null,
       anchorDate: _anchorDate,
+      weekendPolicy: _adjustment,
+      notifyOffsets: _notifyOffsets,
       notifyTimeMinutes: _notifyTimeMinutes,
       isActive: _isActive,
     );
@@ -324,6 +333,33 @@ class _ItemEditorPageState extends ConsumerState<ItemEditorPage> {
                       ),
                     ),
                   const SizedBox(height: 12),
+                  DropdownButtonFormField<BusinessDayAdjustment>(
+                    initialValue: _adjustment,
+                    decoration: const InputDecoration(labelText: '주말 보정'),
+                    items: const [
+                      DropdownMenuItem(
+                        value: BusinessDayAdjustment.none,
+                        child: Text('보정 없음'),
+                      ),
+                      DropdownMenuItem(
+                        value: BusinessDayAdjustment.previousBusinessDay,
+                        child: Text('주말이면 전 영업일'),
+                      ),
+                      DropdownMenuItem(
+                        value: BusinessDayAdjustment.nextBusinessDay,
+                        child: Text('주말이면 다음 영업일'),
+                      ),
+                    ],
+                    onChanged: (value) {
+                      if (value != null) setState(() => _adjustment = value);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  _NotifyOffsetsEditor(
+                    value: _notifyOffsets,
+                    onChanged: (value) => setState(() => _notifyOffsets = value),
+                  ),
+                  const SizedBox(height: 12),
                   DropdownButtonFormField<int>(
                     initialValue: _notifyTimeMinutes,
                     decoration: const InputDecoration(labelText: '알림 시각'),
@@ -353,6 +389,57 @@ class _ItemEditorPageState extends ConsumerState<ItemEditorPage> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+class _NotifyOffsetsEditor extends StatelessWidget {
+  const _NotifyOffsetsEditor({
+    required this.value,
+    required this.onChanged,
+  });
+
+  final List<int> value;
+  final ValueChanged<List<int>> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const candidates = [7, 3, 1, 0];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '알림 시점',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: candidates
+                  .map(
+                    (day) => FilterChip(
+                      label: Text(day == 0 ? '당일' : '$day일 전'),
+                      selected: value.contains(day),
+                      onSelected: (selected) {
+                        final next = value.toSet();
+                        if (selected) {
+                          next.add(day);
+                        } else {
+                          next.remove(day);
+                        }
+                        final sorted = next.toList()..sort((a, b) => b.compareTo(a));
+                        onChanged(sorted);
+                      },
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

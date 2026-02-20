@@ -17,9 +17,7 @@
 import 'package:drift/drift.dart';
 import 'package:drift_flutter/drift_flutter.dart';
 
-import '../../../domain/schedule/business_day_adjuster.dart';
 import '../../../domain/schedule/recurrence_rule.dart';
-import 'converters.dart';
 
 part 'app_database.g.dart';
 
@@ -37,9 +35,6 @@ enum ItemTemplateType {
   insurance,    // 보험료
   other,
 }
-
-/// occurrence 상태(MVP)
-enum OccurrenceStatus { planned, done, postponed, skipped }
 
 /// 정기 항목 테이블
 class RecurringItems extends Table {
@@ -82,25 +77,6 @@ class RecurringItems extends Table {
   /// 격주/격월 정렬을 위한 기준일(yyyyMMdd)
   IntColumn get anchorDateKey => integer()();
 
-  // ---------------------------
-  // Business day adjustment
-  // ---------------------------
-
-  /// 주말/공휴일 보정 정책
-  TextColumn get adjustmentPolicy =>
-      text().map(const EnumNameConverter(BusinessDayAdjustment.values))()
-          .withDefault(const Constant('none'));
-
-  // ---------------------------
-  // Notifications (다음 단계에서 실제 스케줄링)
-  // ---------------------------
-
-  /// 예: [7,1,0] (7일전/1일전/당일)
-  /// - JSON(TEXT)로 저장해 UX에서 유연하게 편집 가능
-  TextColumn get notifyOffsetsJson =>
-      text().map(const IntListJsonConverter())
-          .withDefault(const Constant('[7,1,0]'));
-
   /// 기본 알림 시각(분 단위)
   /// - 09:00 => 540
   IntColumn get notifyTimeMinutes =>
@@ -132,11 +108,6 @@ class Occurrences extends Table {
 
   /// 생성 시점의 금액 스냅샷(나중에 항목 금액이 바뀌어도 히스토리 보존용)
   IntColumn get amountSnapshot => integer().nullable()();
-
-  /// planned/done/postponed/skipped
-  TextColumn get status =>
-      text().map(const EnumNameConverter(OccurrenceStatus.values))()
-          .withDefault(const Constant('planned'));
 
   DateTimeColumn get createdAt =>
       dateTime().withDefault(currentDateAndTime)();
